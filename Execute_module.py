@@ -2,8 +2,9 @@ import scipy.io as sio
 import numpy as np
 import matplotlib.pyplot as plt
 from Extraction_module import Extractor
-from Learning_module import Learning
+from Learning_module import SklearnModelLearning, TorchModelLearning, ModelAnalyzer
 from Plot_module import plot_raw_emg
+
 # def make_train_test(self):
 #         classes = {'Razgibaniye': [], 'Sgybaniye': [], 'Phone': []}
 #         # data
@@ -34,9 +35,9 @@ attempts = (1, 2, 3, 4, 5, 6)
 fs = 2000
 T = 1/fs
 
-extractor = Extractor(fs, ex, attempts)
 base_dir1 = 'Patients_with_amp/'
 base_dir2 = 'Patients_without_amp/'
+
 # Извлекаем данные из mat-файла
 mat_file1 = (
     base_dir1 + 's1_0/DB3_s1/S1_E1_A1.mat',
@@ -51,6 +52,8 @@ mat_file2 = (
     base_dir2 + 'DB2_s5/S5_E1_A1.mat',
 )
 
+extractor = Extractor(fs, ex, attempts)
+
 for filepath in mat_file2:
     mat = sio.loadmat(filepath)
     mat = {k: v for k, v in mat.items()}
@@ -64,7 +67,7 @@ for filepath in mat_file2:
     t = np.linspace(start=0, stop=N / fs, num=N)
     ch_num = np.shape(emg)[1]
 
-    plot_raw_emg(ch_num, emg, ex_num, restim, t)
+    # plot_raw_emg(ch_num, emg, ex_num, restim, t)
 
     # plt.plot(t, restim)
     # plt.plot(t, rerepit)
@@ -73,14 +76,58 @@ for filepath in mat_file2:
     # Разбиваем сигнал на отрывки
     extractor.extract_emg(emg[:, use_electrodes], restim, rerepit)
 
-learning = Learning(extractor.raw_windows)
-X_train, Y_train, X_test, Y_test = learning.make_train_test()
+method = input(f'Доступны методы классификации\n с помощью библеотек:\n1) Scikit-Learn\n2) Torch\n Выберите метод\n')
+m = ModelAnalyzer()
 
-plt.subplot(2, 1, 1)
-plt.plot(extractor.raw_windows['Razgibaniye']['Activity']['5'][0].transpose())
-plt.subplot(2, 1, 2)
-plt.plot(extractor.raw_windows['Sgybaniye']['Activity']['5'][0].transpose())
-plt.show()
+if method == '1':
+    learning = SklearnModelLearning()
+    X_train, Y_train, _, _, X_test, Y_test = learning.make_train_test(extractor.raw_windows)
 
-x = 0
-learning.execute(X_train, X_test, Y_train, Y_test)
+    plt.subplot(2, 1, 1)
+    plt.plot(extractor.raw_windows['Razgibaniye']['Activity']['5'][0].transpose())
+    plt.subplot(2, 1, 2)
+    plt.plot(extractor.raw_windows['Sgybaniye']['Activity']['5'][0].transpose())
+    plt.show()
+
+    x = 0
+    learning.execute(X_train, X_test, Y_train, Y_test)
+
+elif method == '2':
+    X_train, Y_train, _, _, X_test, Y_test = m.make_train_test(extractor.raw_windows, val=False)
+    learning = TorchModelLearning(9)
+    train_loader, val_loader, test_loader = learning.make_torch_tensors(X_train, Y_train, X_test, Y_test)
+    # best_model_weights = learning.train_without_val(train_loader, False)
+    best_model_weights = learning.train_with_val(train_loader, val_loader)
+    learning.testing(best_model_weights, test_loader, X_test, Y_test, "global")
+
+    extractor2 = Extractor(fs, ex, attempts)
+
+    pat_idx = 2
+
+    for filepath in [mat_file1[pat_idx]]:
+        mat = sio.loadmat(filepath)
+        mat = {k: v for k, v in mat.items()}
+        restim = mat['restimulus']
+        rerepit = mat['rerepetition']
+        emg = mat['emg']
+        # attempts = np.unique(rerepit)
+
+        # Задаём параметры конкретной записи
+        N = np.size(restim)
+        t = np.linspace(start=0, stop=N / fs, num=N)
+        ch_num = np.shape(emg)[1]
+
+        # plot_raw_emg(ch_num, emg, ex_num, restim, t)
+
+        # plt.plot(t, restim)
+        # plt.plot(t, rerepit)
+        # plt.show()
+
+        # Разбиваем сигнал на отрывки
+        extractor2.extract_emg(emg[:, use_electrodes], restim, rerepit)
+
+    X_train, Y_train, _, _, X_test, Y_test = m.make_train_test(extractor2.raw_windows, val=False)
+    train_loader, val_loader, test_loader = learning.make_torch_tensors(X_train, Y_train, X_test, Y_test)
+    best_model_weights = learning.fine_tuning(train_loader, val_loader, mat_file1[pat_idx])
+    if best_model_weights:
+        learning.testing(best_model_weights, test_loader, X_test, Y_test, "fine_tuning")
