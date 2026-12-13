@@ -3,7 +3,7 @@ import random
 import numpy as np
 
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.metrics import classification_report
 from sklearn.model_selection import train_test_split
 
 import torch
@@ -142,7 +142,7 @@ class TorchModelLearning(ModelAnalyzer):
 
         return model
 
-    def testing(self, model, test_loader, xte, yte, mode:str):
+    def testing(self, model, test_loader, yte):
 
         # 6. Инференс (использование модели на тестовых данных)
         model.eval()
@@ -159,16 +159,14 @@ class TorchModelLearning(ModelAnalyzer):
                 all_probs.extend(probs.cpu().numpy())
                 all_preds.extend(preds.cpu().numpy())
 
-        print("\nМатрица ошибок:")
-        print(confusion_matrix(yte, all_preds))
         print("\nОтчет о классификации:")
         print(classification_report(yte, all_preds))
 
         # Для двухклассовой задачи
         # all_probs = np.array([all_probs[i][1] for i, _ in enumerate(yte)])
         all_probs = np.array(all_probs)
-        self.calc_metrics3(xte, yte, all_probs)
 
+        return all_probs
     @staticmethod
     def load_model(model, filepath):
         device = next(model.parameters()).device

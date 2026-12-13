@@ -43,23 +43,6 @@ def fill_data_container(mat_file, container):
         # Разбиваем сигнал на отрывки
         container = extractor.extract_emg(mat_data, container, categories)
     return container
-# def make_train_test(self):
-#         classes = {'Razgibaniye': [], 'Sgybaniye': [], 'Phone': []}
-#         # data
-#         # X_Train = self.classes['Sgybaniye']['Activity'].reshape(arr.shape[0], -1)
-#         selected_train_keys = ('1', '3', '5', '6')
-#         selected_test_keys = ('2', '4')
-#         X_train = []
-#         X_test = []
-#         for item in self.classes.items():
-#             X_train.append(np.concatenate([item[1]['Activity'][k][0] for k in selected_train_keys], axis=0))
-#             X_test.append(np.concatenate([item[1]['Activity'][k][0] for k in selected_test_keys], axis=0))
-#
-#         Y_train = np.concatenate((np.ones(np.shape(X_train[0])[0]), np.zeros(np.shape(X_train[1])[0])))
-#         X_train = np.concatenate(X_train, axis=0)
-#         Y_test = np.concatenate((np.ones(np.shape(X_test[0])[0]), np.zeros(np.shape(X_test[1])[0])))
-#         X_test = np.concatenate(X_test, axis=0)
-#         return X_train, Y_train, X_test, Y_test
 
 # Данные из справки по БД
 
@@ -247,7 +230,7 @@ elif method == '2':
         fine_tuning_model = learning.load_model(fine_tuning_model, files[int(ans) - 1])
 
     print('Оценка глобальной модели по критериям:\n')
-    learning.testing(global_model, test_loader, X_test, Y_test, "fine_tuning")
+    global_probs = learning.testing(global_model, test_loader, Y_test)
     print('Оценка настроенной модели по критериям:\n')
-    learning.testing(fine_tuning_model, test_loader, X_test, Y_test, "fine_tuning")
-
+    fine_tuning_probs = learning.testing(fine_tuning_model, test_loader, Y_test)
+    learning.calc_metrics(Y_test, global_probs, fine_tuning_probs)
