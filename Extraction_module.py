@@ -2,17 +2,10 @@ import numpy as np
 
 class Extractor:
 
-    def __init__(self, fs:int, exs:dict, attempts:tuple):
+    def __init__(self, fs:int, ex_idx:dict, attempts:tuple):
         self.fs = fs
-        self.exs = exs
-        self.raw_windows = dict()
+        self.ex_idx = ex_idx
         self.attempts = attempts
-        keys = dict.fromkeys(list(exs.keys()))
-        for key in keys:
-            self.raw_windows[key] = {
-            'Activity': {str(a): [] for a in self.attempts},
-            'Phone': {str(a): [] for a in self.attempts}
-        }
 
     def _exctract_segment(self, slice:np.ndarray):
         window = int(self.fs * 0.2)
@@ -23,23 +16,26 @@ class Extractor:
             extracted_segment.append(fragment.ravel(order='F'))
         return np.array(extracted_segment)
 
-    def extract_emg(self, sig:np.ndarray, rest:np.ndarray, rep:np.ndarray):
-        attempts = np.unique(rep)
+    def extract_emg(self, data:tuple, container:dict, categories):
 
-        for item in self.exs.items():
+        emg, rest, rerep = data
+
+        for ex, idx in self.ex_idx.items():
 
             # Начало отрывка с серией нужных упражнений
-            start = np.size(rest) - np.where(rest[::-1] == item[1] - 1)[0][0]
+            start = np.size(rest) - np.where(rest[::-1] == idx - 1)[0][0]
             # Конец отрывка
-            end = np.size(rest) - np.where(rest[::-1] == item[1])[0][0]
+            end = np.size(rest) - np.where(rest[::-1] == idx)[0][0]
 
             k = 10**6
-            frag_sig, frag_rest, frag_rep = sig[start:end] * k, rest[start:end], rep[start:end]
+            frag_sig, frag_rest, frag_rep = emg[start:end] * k, rest[start:end], rerep[start:end]
 
             for a in self.attempts:
                 mask = ((frag_rep == a) & (frag_rest > 0))[:, 0]
                 extracted_slice = self._exctract_segment(frag_sig[mask, :])
-                self.raw_windows[item[0]]['Activity'][f'{a}'].append(extracted_slice.copy())
+                container[ex][categories[0]][f'{a}'].append(extracted_slice.copy())
                 mask = ((frag_rep == a) & (frag_rest == 0))[:, 0]
                 extracted_slice = self._exctract_segment(frag_sig[mask, :])
-                self.raw_windows[item[0]]['Phone'][f'{a}'].append(extracted_slice.copy())
+                container[ex][categories[1]][f'{a}'].append(extracted_slice.copy())
+
+        return container
