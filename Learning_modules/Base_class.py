@@ -77,7 +77,7 @@ class ModelAnalyzer:
         }
 
     @classmethod
-    def calc_metrics(cls, yte, y_proba_global, y_proba_ft, active_threshold=0.75, yte_ft=None):
+    def calc_metrics(cls, yte, y_proba_global, y_proba_ft, active_threshold=0.55, yte_ft=None):
         """
         Сравнительный анализ Глобальной (Global) и Настроенной (Fine-Tuned) моделей
         для 3-классовой задачи ЭМГ (0 - Покой, 1 - Сгибание, 2 - Разгибание).

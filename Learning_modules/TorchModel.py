@@ -120,10 +120,17 @@ class TorchModelLearning(ModelAnalyzer):
 
         # Этап 1: Обучение только выходного слоя
         print("Этап 1: Дообучение выходного слоя...")
+        # Сначала замораживаем все слои
+        for param in model.parameters():
+            param.requires_grad = False
+
+        for param in model.net[4].parameters():
+            param.requires_grad = True
+
         optimizer_stage1 = torch.optim.Adam(
             filter(lambda p: p.requires_grad, model.parameters()),
-            lr=1e-3,  # Для нового/верхнего слоя можно оставить стандартный lr
-            weight_decay=0.01  # Ослабляем регуляризацию, так как данных меньше
+            lr=1e-3,
+            weight_decay=1e-4  # Ослабляем регуляризацию, так как данных меньше
         )
         model = self.train_with_val(model, ft_train_loader, ft_val_loader, optimizer_stage1)
 
@@ -175,7 +182,7 @@ class TorchModelLearning(ModelAnalyzer):
 
     @staticmethod
     def save_model(model, filepath):
-        return torch.save(model.state_dict(), filepath)
+        torch.save(model.state_dict(), filepath)
 
     @staticmethod
     def make_torch_tensors(xtr_full, ytr_full, xte, yte):
