@@ -168,7 +168,7 @@ elif method == '2':
     X_train, X_test = data_processor.extract_emg_features(X_train), data_processor.extract_emg_features(X_test)
     X_train, X_test = data_processor.preprocess_features(X_train, X_test)
 
-    ans = input('Произвести стратифицированную кросс-валидацию по k-фолдам? (1 - да, 0 - нет)')
+    ans = input('Произвести стратифицированную кросс-валидацию по k-фолдам? (1 - да, 0 - нет)\n')
     if ans == '1':
         stratify_k_fold(X_train, Y_train)
 
@@ -251,44 +251,45 @@ elif method == '2':
             ans = input(f'Введите целое число от 1 до {len(files)}\n')
         fine_tuning_model = learning.load_model(fine_tuning_model, files[int(ans) - 1])
 
-    selected_train_keys = ('1', '2', '3', '4', '5')
-    selected_test_keys = ('6')
+    ans = input('Произвести поэтапный fine-tuning (наберите 1) или в один заход (наберите 2)?')
+    if ans == '1':
+        selected_train_keys = ('1', '2', '3', '4', '5')
+        selected_test_keys = ('6')
 
-    ans =
-    print('Оценка глобальной модели по критериям:\n')
-    global_probs = learning.testing(global_model, test_loader, Y_test)
-    print('Оценка настроенной модели по критериям:\n')
-    fine_tuning_probs = learning.testing(fine_tuning_model, test_loader, Y_test)
-    learning.calc_metrics(Y_test, global_probs, fine_tuning_probs)
-
-    global_ROC_AUC = []
-    fine_tuned_ROC_AUC = []
-    for key in selected_train_keys:
-        X_train, Y_train, _, _, X_test, Y_test = (
-            data_processor.make_train_test(
-                raw_data_container2,
-                selected_train_keys=(key,),
-                selected_test_keys=selected_test_keys,
-                val=False
+        global_ROC_AUC = []
+        fine_tuned_ROC_AUC = []
+        for key in selected_train_keys:
+            X_train, Y_train, _, _, X_test, Y_test = (
+                data_processor.make_train_test(
+                    raw_data_container2,
+                    selected_train_keys=(key,),
+                    selected_test_keys=selected_test_keys,
+                    val=False
+                )
             )
-        )
 
-        X_train, X_test = data_processor.extract_emg_features(X_train), data_processor.extract_emg_features(X_test)
-        X_train, X_test = data_processor.preprocess_features(X_train, X_test)
+            X_train, X_test = data_processor.extract_emg_features(X_train), data_processor.extract_emg_features(X_test)
+            X_train, X_test = data_processor.preprocess_features(X_train, X_test)
 
-        train_loader, val_loader, test_loader = learning.make_torch_tensors(X_train, Y_train, X_test, Y_test)
+            train_loader, val_loader, test_loader = learning.make_torch_tensors(X_train, Y_train, X_test, Y_test)
 
-        fine_tuning_model = learning.fine_tuning(global_model, train_loader, val_loader)
+            fine_tuning_model = learning.fine_tuning(global_model, train_loader, val_loader)
 
+            print('Оценка глобальной модели по критериям:\n')
+            global_probs = learning.testing(global_model, test_loader, Y_test)
+            global_ROC_AUC.append(learning.macro_auc(Y_test, global_probs))
+            print('Оценка настроенной модели по критериям:\n')
+            fine_tuning_probs = learning.testing(fine_tuning_model, test_loader, Y_test)
+            fine_tuned_ROC_AUC.append(learning.macro_auc(Y_test, fine_tuning_probs))
+
+        plt.subplot(2, 1, 1)
+        plt.plot(global_ROC_AUC)
+        plt.subplot(2, 1, 2)
+        plt.plot(fine_tuned_ROC_AUC)
+        plt.show()
+    elif ans == '2':
         print('Оценка глобальной модели по критериям:\n')
         global_probs = learning.testing(global_model, test_loader, Y_test)
-        global_ROC_AUC.append(learning.macro_auc(Y_test, global_probs))
         print('Оценка настроенной модели по критериям:\n')
         fine_tuning_probs = learning.testing(fine_tuning_model, test_loader, Y_test)
-        fine_tuned_ROC_AUC.append(learning.macro_auc(Y_test, fine_tuning_probs))
-
-    plt.subplot(2, 1, 1)
-    plt.plot(global_ROC_AUC)
-    plt.subplot(2, 1, 2)
-    plt.plot(fine_tuned_ROC_AUC)
-    plt.show()
+        learning.calc_metrics(Y_test, global_probs, fine_tuning_probs)
