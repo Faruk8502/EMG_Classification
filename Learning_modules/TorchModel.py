@@ -118,6 +118,7 @@ class TorchModelLearning(ModelAnalyzer):
 
     def fine_tuning(self, model, ft_train_loader, ft_val_loader):
 
+        model = copy.deepcopy(model)
         # Этап 1: Обучение только выходного слоя
         print("Этап 1: Дообучение выходного слоя...")
         # Сначала замораживаем все слои

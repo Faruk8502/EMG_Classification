@@ -5,11 +5,11 @@ import matplotlib.pyplot as plt
 from Extraction_module import Extractor
 # from Learning_module import SklearnModelLearning, TorchModelLearning, ModelAnalyzer
 from Learning_modules.TorchModel import MLP, TorchModelLearning
-from Learning_modules.SklearnModel import SklearnModelLearning
-from Learning_modules.Base_class import ModelAnalyzer
+from Learning_modules.SklearnModel import SklearnModelLearning, stratify_k_fold
 
 from Data_process_module import DataProcessor
 from Plot_module import plot_raw_emg
+
 
 def get_files_tuple(dir):
     entries = os.listdir(dir)
@@ -34,7 +34,7 @@ def fill_data_container(mat_file, container):
         t = np.linspace(start=0, stop=N / fs, num=N)
         ch_num = np.shape(emg)[1]
 
-        # plot_raw_emg(ch_num, emg, ex.values(), restim, t)
+        # plot_raw_emg(ch_num, emg, (13, 14), rest, t)
 
         # plt.plot(t, restim)
         # plt.plot(t, rerepit)
@@ -89,8 +89,8 @@ attempts = (1, 2, 3, 4, 5, 6)
 fs = 2000
 T = 1/fs
 
-base_dir1 = 'Patients_with_amp/'
-base_dir2 = 'Patients_without_amp/'
+base_dir1 = 'DataBase/Patients_with_amp/'
+base_dir2 = 'DataBase/Patients_without_amp/'
 
 # Информация о расположении mat-файлов пациентов с ампутацией и без
 mat_file2 = (
@@ -103,6 +103,7 @@ mat_file2 = (
 
 mat_file1 = (
     base_dir2 + 'DB2_s1/S1_E1_A1.mat',
+    base_dir2 + 'DB2_s2/S2_E1_A1.mat',
     base_dir2 + 'DB2_s5/S5_E1_A1.mat',
 )
 
@@ -153,16 +154,30 @@ elif method == '2':
     fine_tuning_model = MLP(9)
     learning = TorchModelLearning()
 
+    selected_train_keys = ('1', '3', '4', '6')
+    selected_test_keys = ('2', '5')
+
+    X_train, Y_train, _, _, X_test, Y_test = (
+        data_processor.make_train_test(
+            raw_data_container1,
+            selected_train_keys=selected_train_keys,
+            selected_test_keys=selected_test_keys,
+            val=False
+        )
+    )
+    X_train, X_test = data_processor.extract_emg_features(X_train), data_processor.extract_emg_features(X_test)
+    X_train, X_test = data_processor.preprocess_features(X_train, X_test)
+
+    ans = input('Произвести стратифицированную кросс-валидацию по k-фолдам? (1 - да, 0 - нет)')
+    if ans == '1':
+        stratify_k_fold(X_train, Y_train)
+
     menu = "\n".join(f"- {item}" for i, item in enumerate(mat_file1, start=1))
     ans = input(f'Создать глобальную модель по пациентам:\n{menu}?\n(1 - да, 0 - нет)\n')
 
     if ans == '1':
-        X_train, Y_train, _, _, X_test, Y_test = data_processor.make_train_test(raw_data_container1, val=False)
-        X_train, X_test = data_processor.extract_emg_features(X_train), data_processor.extract_emg_features(X_test)
-        X_train, X_test = data_processor.preprocess_features(X_train, X_test)
 
         train_loader, val_loader, test_loader = learning.make_torch_tensors(X_train, Y_train, X_test, Y_test)
-        # best_model_weights = learning.train_without_val(train_loader, False)
         global_model = learning.train_with_val(global_model, train_loader, val_loader)
         learning.testing(global_model, test_loader, X_test, Y_test, "global")
 
@@ -195,7 +210,14 @@ elif method == '2':
 
     raw_data_container2 = fill_data_container([mat_file2[pat_idx]], raw_data_container2)
 
-    X_train, Y_train, _, _, X_test, Y_test = data_processor.make_train_test(raw_data_container2, val=False)
+    X_train, Y_train, _, _, X_test, Y_test = (
+        data_processor.make_train_test(
+            raw_data_container2,
+            selected_train_keys=selected_train_keys,
+            selected_test_keys=selected_test_keys,
+            val=False
+        )
+    )
     X_train, X_test = data_processor.extract_emg_features(X_train), data_processor.extract_emg_features(X_test)
     X_train, X_test = data_processor.preprocess_features(X_train, X_test)
 
@@ -229,8 +251,44 @@ elif method == '2':
             ans = input(f'Введите целое число от 1 до {len(files)}\n')
         fine_tuning_model = learning.load_model(fine_tuning_model, files[int(ans) - 1])
 
+    selected_train_keys = ('1', '2', '3', '4', '5')
+    selected_test_keys = ('6')
+
+    ans =
     print('Оценка глобальной модели по критериям:\n')
     global_probs = learning.testing(global_model, test_loader, Y_test)
     print('Оценка настроенной модели по критериям:\n')
     fine_tuning_probs = learning.testing(fine_tuning_model, test_loader, Y_test)
     learning.calc_metrics(Y_test, global_probs, fine_tuning_probs)
+
+    global_ROC_AUC = []
+    fine_tuned_ROC_AUC = []
+    for key in selected_train_keys:
+        X_train, Y_train, _, _, X_test, Y_test = (
+            data_processor.make_train_test(
+                raw_data_container2,
+                selected_train_keys=(key,),
+                selected_test_keys=selected_test_keys,
+                val=False
+            )
+        )
+
+        X_train, X_test = data_processor.extract_emg_features(X_train), data_processor.extract_emg_features(X_test)
+        X_train, X_test = data_processor.preprocess_features(X_train, X_test)
+
+        train_loader, val_loader, test_loader = learning.make_torch_tensors(X_train, Y_train, X_test, Y_test)
+
+        fine_tuning_model = learning.fine_tuning(global_model, train_loader, val_loader)
+
+        print('Оценка глобальной модели по критериям:\n')
+        global_probs = learning.testing(global_model, test_loader, Y_test)
+        global_ROC_AUC.append(learning.macro_auc(Y_test, global_probs))
+        print('Оценка настроенной модели по критериям:\n')
+        fine_tuning_probs = learning.testing(fine_tuning_model, test_loader, Y_test)
+        fine_tuned_ROC_AUC.append(learning.macro_auc(Y_test, fine_tuning_probs))
+
+    plt.subplot(2, 1, 1)
+    plt.plot(global_ROC_AUC)
+    plt.subplot(2, 1, 2)
+    plt.plot(fine_tuned_ROC_AUC)
+    plt.show()

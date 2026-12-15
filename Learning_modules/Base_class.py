@@ -12,6 +12,9 @@ from sklearn.metrics import (
 
 class ModelAnalyzer:
     @staticmethod
+    def macro_auc(yte, y_proba):
+        return roc_auc_score(yte, y_proba, multi_class='ovr', average='macro') * 100
+    @staticmethod
     def _compute_single_model_stats(yte, y_proba, active_threshold=0.75):
         """Вспомогательный метод для расчета всех метрик одной модели."""
         y_proba = np.asarray(y_proba)

@@ -3,7 +3,12 @@ from sklearn.preprocessing import StandardScaler
 
 class DataProcessor:
     @staticmethod
-    def make_train_test(raw_data, val=False):
+    def make_train_test(
+            raw_data,
+            selected_train_keys=None,
+            selected_val_keys=None,
+            selected_test_keys=None,
+            val=False):
 
         exs = {
             'Activity': {
@@ -27,9 +32,9 @@ class DataProcessor:
                     },
             }
         }
-        selected_train_keys = ('1', '3', '4', '6') if not val else ('1', '4', '6')
-        selected_val_keys = ('3',) if val else None
-        selected_test_keys = ('2', '5')
+        # selected_train_keys = ('1', '3', '4', '6') if not val else ('1', '4', '6')
+        # selected_val_keys = ('3',) if val else None
+        # selected_test_keys = ('2', '5')
 
         xtr, ytr = [], []
         xval, yval = [], []
