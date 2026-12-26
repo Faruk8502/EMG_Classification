@@ -2,8 +2,8 @@ from scipy.io import loadmat
 import numpy as np
 from Plot_modules.Plot_module import plot_raw_emg
 ''' Создадим контейнер, в котором для каждого упражнения будем 
-записывать участки с мышечным сокращением и фон (2 категории) для каждой попытки 
-каждого пациента без ампутации data_container1 и с ампутацией data_container2'''
+записывать участки с мышечным сокращением и фон (всего 2 категории) для каждого испытания для 
+здоровых пациентов и для пациентов с ампутацией'''
 class DataContainer:
 
     def __init__(self, fs, exercises, indexes, attempts, categories):
