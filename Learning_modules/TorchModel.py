@@ -58,7 +58,7 @@ class TorchModelLearning(ModelAnalyzer):
         self.epochs_no_improve = epochs_no_improve
         self.criterion = criterion
 
-    def train_with_val(self, model, train_loader, val_loader, optimizer=None):
+    def train_model(self, model, train_loader, val_loader, optimizer=None):
         # Контрольные значения
         best_model_weights = copy.deepcopy(model.state_dict())
         epochs_no_improve = 0
@@ -133,7 +133,7 @@ class TorchModelLearning(ModelAnalyzer):
             lr=1e-3,
             weight_decay=1e-4  # Ослабляем регуляризацию, так как данных меньше
         )
-        model = self.train_with_val(model, ft_train_loader, ft_val_loader, optimizer_stage1)
+        model = self.train_model(model, ft_train_loader, ft_val_loader, optimizer_stage1)
 
         # Этап 2: Разморозка второго скрытого слоя и тонкая настройка
         print("\nЭтап 2: Частичный Fine-Tuning (слои 32 и выходной)...")
@@ -146,7 +146,7 @@ class TorchModelLearning(ModelAnalyzer):
             {'params': model.net[4].parameters(), 'lr': 5e-4}
         ], weight_decay=0.01)
 
-        model = self.train_with_val(model, ft_train_loader, ft_val_loader, optimizer_stage2)
+        model = self.train_model(model, ft_train_loader, ft_val_loader, optimizer_stage2)
 
         return model
 
