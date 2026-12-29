@@ -119,7 +119,7 @@ if __name__ == "__main__":
     data_processor = DataProcessor(labels)
 
     method = input(
-        f'Доступны методы классификации\n с помощью библеотек:\n1) Scikit-Learn\n2) Torch\n Выберите метод\n')
+        f'Доступны методы классификации\n с помощью библеотек:\n1) Scikit-Learn\n2) Torch\n Выберите сначала метод 2\n')
 
     if method == '1':
         learning = SklearnModelLearning()
